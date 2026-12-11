@@ -126,15 +126,22 @@ async function eskiBazadanTekshir(){
   }
 
   try{
-    // Query mock_results joined with students
-    const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/mock_results?cert_id=eq.${certId}&select=*,students(full_name,potok,guruh)`,
-      {headers:{
-        "apikey": SUPABASE_ANON_KEY,
-        "Authorization": `Bearer ${SUPABASE_ANON_KEY}`
-      }}
-    );
-    const data = await res.json();
+    // QR dagi bitta sertifikat: id bo'yicha so'rov (TZ-104).
+    const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    let data = [];                              // noto'g'ri id -> "Topilmadi"
+    if(UUID.test(certId)){
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/eski_sertifikat_tekshir`, {
+        method: "POST",
+        headers: {
+          "apikey": SUPABASE_ANON_KEY,
+          "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ p_cert_id: certId })
+      });
+      if(!res.ok) throw new Error("HTTP " + res.status);
+      data = await res.json();
+    }
 
     if(!Array.isArray(data) || data.length === 0){
       statusEl.className="badge invalid";
@@ -144,7 +151,7 @@ async function eskiBazadanTekshir(){
     }
 
     const r = data[0];
-    const student = r.students || {};
+    const student = r;
     const fullName = student.full_name || "—";
     const overall = r.overall_band;
     const cefrVal = r.cefr_level || cefr(overall);
